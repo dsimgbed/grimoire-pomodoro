@@ -15,7 +15,9 @@ In Grimoire: **Library > Settings > Packages > Widgets > Install from repository
 - **Reset** rewinds a started phase. On a phase not started it reads **Clear** and zeroes the counts.
 
 A focus session is followed by a short break, and every fourth one by a long break. When a phase
-runs out, its replacement's title shows on a shaded band until you tap the widget.
+runs out, its replacement's title shows on a shaded band until you tap the widget. A tap that
+arrives after a phase ran out but before the screen showed it does nothing else, so you never press
+a button you had not seen.
 
 ## Settings
 

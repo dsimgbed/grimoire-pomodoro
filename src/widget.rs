@@ -1,6 +1,6 @@
 //! The host side: settings, saved state, drawing and taps.
 
-use crate::timer::{Clock, Config, Phase, Timer, STATE_LEN};
+use crate::timer::{Clock, Config, Phase, Press, Timer, STATE_LEN};
 
 #[link(wasm_import_module = "grimoire")]
 extern "C" {
@@ -94,7 +94,8 @@ pub extern "C" fn widget_draw(width: i32, height: i32, scale_milli: i32) {
     let px = |v: i32| v * scale_milli / 1000;
     let gap = px(10);
     let button_h = (height / 5).clamp(px(56), px(100));
-    let small = (height / 12).clamp(px(24), px(40));
+    // the title and the count; held by the width too, so "Take a long break" fits a tall, narrow frame
+    let small = (height / 9).min(width / 11).clamp(px(34), px(52));
 
     // the phase, on a shaded band while a finished phase is waiting to be noticed
     let title = match (t.phase, t.alert) {
@@ -137,10 +138,10 @@ pub extern "C" fn widget_draw(width: i32, height: i32, scale_milli: i32) {
     }
 
     let toward_long = if t.phase == Phase::LongBreak { cfg.rounds } else { t.round.min(cfg.rounds) };
-    let count = format!("Round {}/{}  ·  Done {}", toward_long, cfg.rounds, t.done);
+    let count = format!("Round {}/{} · Done {}", toward_long, cfg.rounds, t.done);
     // (kept clear of the grip on both sides, so it stays centered)
     let side_clear = px(GRIP_REACH);
-    label(side_clear, count_y, width - side_clear * 2, count_h, &count, small * 4 / 5);
+    label(side_clear, count_y, width - side_clear * 2, count_h, &count, small);
 
     let main = match t.clock {
         Clock::Ready => "Start",
@@ -179,14 +180,13 @@ pub extern "C" fn widget_draw(width: i32, height: i32, scale_milli: i32) {
 
 #[no_mangle]
 pub extern "C" fn widget_tap(hit_id: i32) {
-    let cfg = config();
-    let (mut t, at) = current(&cfg);
-    match hit_id {
-        HIT_TOGGLE => t.toggle(&cfg, at),
-        HIT_SKIP => t.skip(&cfg),
-        HIT_RESET => t.reset(),
-        // anywhere else: the alert has been seen
-        _ => t.alert = false,
-    }
+    let press = match hit_id {
+        HIT_TOGGLE => Press::Toggle,
+        HIT_SKIP => Press::Skip,
+        HIT_RESET => Press::Reset,
+        _ => Press::Elsewhere,
+    };
+    let mut t = load();
+    t.press(&config(), unsafe { now() }, press);
     save(&t);
 }

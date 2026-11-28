@@ -1,7 +1,7 @@
 name: Pomodoro
 id: com.dsimgbed.pomodoro
 type: widget
-version: 1.0.0
+version: 1.0.1
 author: dsimgbed
 description: A focus timer with short and long breaks.
 license: MIT
@@ -42,8 +42,8 @@ settings:
     default: false
 artifact:
   path: pomodoro.wasm
-  sha256: 0a3dff0d356dd41a55e561f1d51c8f478e4df22eb79ca228ea905b07e2fce47b
-  size: 27052
+  sha256: 093c5885c457980786e28c698edad13cb6b163f7f1e5b25658a6e0d6d58f4164
+  size: 27216
 spec:
   runtime: wasm
   icon: timer

@@ -45,6 +45,16 @@ pub enum Clock {
     Paused { left: i64, length: i64 },
 }
 
+/// What a tap landed on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    Toggle,
+    Skip,
+    Reset,
+    /// the body, beside the buttons
+    Elsewhere,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timer {
     pub phase: Phase,
@@ -85,16 +95,17 @@ impl Timer {
         }
     }
 
-    /// Brings the timer up to `now`. Called before anything is shown or changed.
-    pub fn advance(&mut self, cfg: &Config, now: i64) {
-        let Clock::Running { end, length } = self.clock else { return };
+    /// Brings the timer up to `now`. Called before anything is shown or changed. True when a phase
+    /// ran out.
+    pub fn advance(&mut self, cfg: &Config, now: i64) -> bool {
+        let Clock::Running { end, length } = self.clock else { return false };
         // The wall clock was set back: do not wait longer than the phase is.
         if end - now > length {
             self.clock = Clock::Running { end: now + length, length };
-            return;
+            return false;
         }
         if now < end {
-            return;
+            return false;
         }
         if self.phase == Phase::Focus {
             self.done = self.done.saturating_add(1);
@@ -107,6 +118,23 @@ impl Timer {
         let length = cfg.length(self.phase);
         if cfg.auto_start && now - end < length {
             self.clock = Clock::Running { end: end + length, length };
+        }
+        true
+    }
+
+    /// A tap at `now`. If the phase ran out since the screen was last drawn (Grimoire holds a
+    /// widget's redraw while the pen is near), the button the user saw belongs to a phase that is
+    /// over, so the tap does nothing but let the alert be drawn: "Reset" must not turn out to be
+    /// "Clear".
+    pub fn press(&mut self, cfg: &Config, now: i64, press: Press) {
+        if self.advance(cfg, now) {
+            return;
+        }
+        match press {
+            Press::Toggle => self.toggle(cfg, now),
+            Press::Skip => self.skip(cfg),
+            Press::Reset => self.reset(),
+            Press::Elsewhere => self.alert = false,
         }
     }
 
@@ -325,6 +353,45 @@ mod tests {
         t.toggle(&c, T);
         t.advance(&c, T - 86_400);
         assert_eq!(t.left(&c, T - 86_400), 1500);
+    }
+
+    #[test]
+    fn a_tap_on_a_stale_screen_only_raises_the_alert() {
+        let c = cfg();
+        for press in [Press::Toggle, Press::Skip, Press::Reset, Press::Elsewhere] {
+            let mut t = Timer { done: 2, round: 2, ..Timer::default() };
+            t.toggle(&c, T);
+            // the screen still shows the running focus session when the tap lands
+            t.press(&c, T + 1501, press);
+            assert_eq!((t.phase, t.clock, t.done, t.alert), (Phase::ShortBreak, Clock::Ready, 3, true), "{press:?}");
+        }
+    }
+
+    #[test]
+    fn a_tap_on_a_current_screen_does_what_it_says() {
+        let c = cfg();
+        let mut t = Timer::default();
+        t.press(&c, T, Press::Toggle);
+        assert!(t.running());
+        t.press(&c, T + 10, Press::Elsewhere);
+        assert!(t.running());
+        t.press(&c, T + 20, Press::Toggle);
+        assert_eq!(t.clock, Clock::Paused { left: 1480, length: 1500 });
+        t.press(&c, T + 30, Press::Skip);
+        assert_eq!(t.phase, Phase::ShortBreak);
+        t.press(&c, T + 40, Press::Reset);
+        assert_eq!(t, Timer::default());
+        t.alert = true;
+        t.press(&c, T + 50, Press::Elsewhere);
+        assert!(!t.alert);
+    }
+
+    #[test]
+    fn fewer_rounds_set_midway_brings_the_long_break_next() {
+        let (mut c, mut t) = (cfg(), Timer { done: 3, round: 3, ..Timer::default() });
+        c.rounds = 2;
+        run(&mut t, &c, T);
+        assert_eq!(t.phase, Phase::LongBreak);
     }
 
     #[test]

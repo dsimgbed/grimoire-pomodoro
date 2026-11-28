@@ -9,10 +9,32 @@ id=$(sed -n 's/^id: *//p' "$here/package.yaml")
 sha=$(sed -n 's/^  sha256: *//p' "$here/package.yaml" | head -n 1)
 version=$(sed -n 's/^version: *//p' "$here/package.yaml")
 
-# the installed layout (Grimoire's docs/FORMAT.md): fresh, with a phase that has run out, and with
-# settings changed
+# VALUE BYTES, little endian
+le() {
+    v=$1
+    n=$2
+    while [ "$n" -gt 0 ]; do
+        printf "\\$(printf '%03o' $((v & 255)))"
+        v=$((v >> 8))
+        n=$((n - 1))
+    done
+}
+# NAME PHASE CLOCK ALERT DONE ROUND TIME LENGTH: a saved timer (src/timer.rs, Timer::encode)
+state() {
+    dir="$here/build/$1/packages/widgets/$id/state"
+    mkdir -p "$dir"
+    { le 1 1; le "$2" 1; le "$3" 1; le "$4" 1; le "$5" 4; le "$6" 4; le "$7" 8; le "$8" 8; } > "$dir/runtime.bin"
+}
+# NAME JSON-VALUES: the widget's settings as Grimoire saves them
+settings() {
+    dir="$here/build/$1/packages/widgets/$id/state"
+    mkdir -p "$dir"
+    printf '{"values":{%s}}\n' "$2" > "$dir/settings.json"
+}
+
+# the installed layout (Grimoire's docs/FORMAT.md), one data root per script
 rm -rf "$here/build"
-for name in fresh finished settings; do
+for name in fresh finished settings stale long autostart frame; do
     root="$here/build/$name"
     dir="$root/packages/widgets/$id"
     mkdir -p "$dir"
@@ -26,14 +48,18 @@ for name in fresh finished settings; do
 }
 JSON
 done
-# a saved timer (src/timer.rs, Timer::encode): focus, running, 2 done, ended long ago
-mkdir -p "$here/build/finished/packages/widgets/$id/state"
-printf '\001\000\001\000\002\000\000\000\002\000\000\000\350\003\000\000\000\000\000\000\334\005\000\000\000\000\000\000' \
-    > "$here/build/finished/packages/widgets/$id/state/runtime.bin"
-
-mkdir -p "$here/build/settings/packages/widgets/$id/state"
-echo '{"values":{"focus_minutes":"50","countdown":"seconds"}}' \
-    > "$here/build/settings/packages/widgets/$id/state/settings.json"
+now=$(date +%s)
+# focus, running, 2 done, ended long ago
+state finished 0 1 0 2 2 1000 1500
+settings settings '"focus_minutes":"50","countdown":"seconds"'
+# focus, running, 2 done, ending 15 s from now
+state stale 0 1 0 2 2 $((now + 15)) 1500
+# the fourth focus session, ended long ago: the long break is due
+state long 0 1 0 3 3 1000 1500
+state frame 0 1 0 3 3 1000 1500
+# focus ended 5 s ago with auto-start on: the break is already running
+state autostart 0 1 0 0 0 $((now - 5)) 1500
+settings autostart '"auto_start":"true","countdown":"seconds"'
 
 scripts=
 for s in "$here"/tests/scenarios/*.qs; do
