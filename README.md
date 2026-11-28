@@ -8,6 +8,9 @@ newer on the Kindle Scribe. It sits in a small window over your notebook.
 In Grimoire: **Library > Settings > Packages > Widgets > Install from repository...**, then enter
 `dsimgbed/grimoire-pomodoro`. Open a notebook and tap the **Widgets** button to show it.
 
+After updating from inside Grimoire, close the widget and open it again: a window that was
+already open keeps running the old version.
+
 ## Use
 
 - **Start / Pause / Resume** runs the current phase.
@@ -43,6 +46,10 @@ These come from what Grimoire lets a widget do.
   the clock when the widget is next drawn.
 - **The pen delays updates.** Grimoire does not redraw a widget while the pen is writing or near
   the screen, so the alert appears once you lift it away.
+
+On the Grimoire x Zotero build, a Zotero paper's top bar (**Cite**, **Sync**) lies over the
+title bar of a widget in the top right corner and takes its taps. Drag the widget down by the
+left end of its title bar.
 
 ## Build
 
