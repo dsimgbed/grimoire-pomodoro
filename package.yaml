@@ -1,0 +1,54 @@
+name: Pomodoro
+id: com.dsimgbed.pomodoro
+type: widget
+version: 1.0.0
+author: dsimgbed
+description: A focus timer with short and long breaks.
+license: MIT
+min_grimoire_version: 2.2.0
+platforms: [all]
+repository: https://github.com/dsimgbed/grimoire-pomodoro
+capabilities: [editor:overlay, storage:widget-local]
+settings:
+  - key: focus_minutes
+    label: Focus minutes
+    type: choice
+    default: 25
+    choices: [15, 20, 25, 30, 45, 50, 60, 90]
+    icon: timer
+  - key: short_break_minutes
+    label: Short break minutes
+    type: choice
+    default: 5
+    choices: [3, 5, 10, 15]
+  - key: long_break_minutes
+    label: Long break minutes
+    type: choice
+    default: 15
+    choices: [10, 15, 20, 30]
+  - key: rounds
+    label: Sessions before a long break
+    type: choice
+    default: 4
+    choices: [2, 3, 4, 5, 6]
+  - key: countdown
+    label: Countdown shows
+    type: choice
+    default: minutes
+    choices: [minutes, seconds]
+  - key: auto_start
+    label: Start the next phase by itself
+    type: toggle
+    default: false
+artifact:
+  path: pomodoro.wasm
+  sha256: 0a3dff0d356dd41a55e561f1d51c8f478e4df22eb79ca228ea905b07e2fce47b
+  size: 27052
+spec:
+  runtime: wasm
+  icon: timer
+  size:
+    mode: resizable
+    default: [440, 460]
+    min: [420, 420]
+    max: [640, 720]
